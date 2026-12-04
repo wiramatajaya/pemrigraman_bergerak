@@ -13,13 +13,33 @@ class Product {
     required this.imageUrl,
   });
 
+  factory Product.fromMap(Map<String, dynamic> map) {
+    return Product(
+      id: map['id'].toString(),
+      name: (map['name'] as String?) ?? '',
+      price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      description: (map['description'] as String?) ?? '',
+      imageUrl: (map['imageUrl'] as String?) ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'price': price,
+      'description': description,
+      'imageUrl': imageUrl,
+    };
+  }
+
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
-      id: json['id'],
-      name: json['name'],
-      price: (json['price'] as num).toDouble(),
-      description: json['description'],
-      imageUrl: json['imageUrl'] ?? '',
+      id: json['id'].toString(),
+      name: (json['name'] as String?) ?? '',
+      price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      description: (json['description'] as String?) ?? '',
+      imageUrl: (json['imageUrl'] as String?) ?? '',
     );
   }
 

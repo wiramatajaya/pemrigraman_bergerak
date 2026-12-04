@@ -1,12 +1,20 @@
-import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tokoku/helper/product_storage.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:tokoku/helper/database_helper.dart';
 import 'package:tokoku/models/product.dart';
 import 'package:tokoku/pages/product_form_page.dart';
 import 'package:tokoku/pages/product_list_page.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+
   runApp(const MyApp());
 }
 
@@ -27,10 +35,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-
-// -----------------------------------------------------------------------------
-// MAIN PAGE (WITH BOTTOM NAVIGATION BAR)
-// -----------------------------------------------------------------------------
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
 
@@ -39,7 +43,7 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  final ProductStorage _storage = ProductStorage();
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   int _currentIndex = 0;
   List<Product> _products = [];
   bool _isLoading = true;
@@ -51,7 +55,7 @@ class _MainPageState extends State<MainPage> {
   }
 
   Future<void> _loadProducts() async {
-    final loadedProducts = await _storage.loadProducts();
+    final loadedProducts = await _dbHelper.getAllProducts();
     if (!mounted) return;
     setState(() {
       _products = loadedProducts;
@@ -59,26 +63,16 @@ class _MainPageState extends State<MainPage> {
     });
   }
 
-  Future<void> _saveProducts() async {
-    await _storage.saveProducts(_products);
+  Future<void> _addProduct(Product product) async {
+    await _dbHelper.insertProduct(product);
+    await _loadProducts();
   }
 
-  void _addProduct(Product product) {
-    setState(() {
-      _products.add(product);
-    });
-    _saveProducts();
+  Future<void> _updateProduct(Product updatedProduct) async {
+    await _dbHelper.updateProduct(updatedProduct);
+    await _loadProducts();
   }
 
-  void _updateProduct(Product updatedProduct) {
-    setState(() {
-      final index = _products.indexWhere((p) => p.id == updatedProduct.id);
-      if (index != -1) {
-        _products[index] = updatedProduct;
-      }
-    });
-    _saveProducts();
-  }
   void _confirmDelete(String id, String productName) {
     showDialog(
       context: context,
@@ -91,12 +85,11 @@ class _MainPageState extends State<MainPage> {
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              setState(() {
-                _products.removeWhere((p) => p.id == id);
-              });
-              _saveProducts();
+              await _dbHelper.deleteProduct(id);
+              await _loadProducts();
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Produk berhasil dihapus')),
               );
@@ -131,8 +124,9 @@ class _MainPageState extends State<MainPage> {
         },
       ),
       ProductFormPage(
-        onSubmit: (newProduct) {
-          _addProduct(newProduct);
+        onSubmit: (newProduct) async {
+          await _addProduct(newProduct);
+          if (!mounted) return;
           setState(() {
             _currentIndex = 0; // Pindah ke tab List Product setelah tambah
           });
@@ -163,5 +157,3 @@ class _MainPageState extends State<MainPage> {
     );
   }
 }
-
-
